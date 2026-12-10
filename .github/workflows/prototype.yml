@@ -1,0 +1,55 @@
+name: Prototype quickstart
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  enrollment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate deployment
+        run: bash scripts/generate-deployment.sh
+      - name: Build and start Enrollment
+        run: docker compose --project-directory deploy up -d --build
+      - name: Install Enrollment
+        run: bash deploy/install.sh
+      - name: Read Enrollment population
+        run: curl -fsS http://localhost:8080/api/v1/resource/Student/Peter | jq -e '._id_ == "Peter"'
+      - name: Check the database survives a stop and start
+        run: |
+          docker compose --project-directory deploy exec -T db sh -ec '
+            mariadb -uroot -p"$MYSQL_ROOT_PASSWORD" Enrollment -e "CREATE TABLE quickstart_persistence (marker INT NOT NULL); INSERT INTO quickstart_persistence VALUES (42);"
+          '
+          docker compose --project-directory deploy down
+          docker compose --project-directory deploy up -d --wait
+          docker compose --project-directory deploy exec -T db sh -ec '
+            mariadb -N -uroot -p"$MYSQL_ROOT_PASSWORD" Enrollment -e "SELECT marker FROM quickstart_persistence;"
+          ' | grep -Fx 42
+      - name: Generate a deployment from a different ADL entry point
+        run: |
+          custom_project=$(mktemp -d)
+          cp -r scripts project "$custom_project/"
+          cd "$custom_project"
+          cat > project/contacts.adl <<'ADL'
+          CONTEXT Contacts IN ENGLISH
+          CONCEPT Contact "A person in the address book"
+          POPULATION Contact CONTAINS ["Ada"]
+          ENDCONTEXT
+
+          INTERFACE AddressBook : "_SESSION"[SESSION] cRud
+          BOX [ Contacts : V[SESSION*Contact] cRud ]
+          INTERFACE AddressBook ON Contacts
+          ADL
+          bash scripts/generate-deployment.sh project/contacts.adl
+          jq -e '.installOrder == ["contacts"]' deploy/system.json
+      - name: Show Compose logs on failure
+        if: failure()
+        run: docker compose --project-directory deploy logs

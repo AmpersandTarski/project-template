@@ -1,78 +1,47 @@
 # Ampersand project template
 
-This template provides multiple ways of deploying your Ampersand prototype.
-If you want to know how everything works, consult [this explanation](docs/About.md)
+Build and run an Ampersand prototype from an ADL script. The template starts with Enrollment, an example with students, courses and modules.
 
-## Avoid deploying by running your prototype on the internet
-The following link can also be used to create a codespace using this template:
-https://github.com/codespaces/new/AmpersandTarski/project-template?quickstart=1
+## Run Enrollment
 
-The remainder of this page lets you deploy on Kubernetes or on Docker, whichever suits you best. This repository contains configurations for both.
+Use Bash, curl, and a running Docker engine with Docker Compose v2. On Windows with WSL2, run the commands from your WSL terminal with a container engine accessible there. Run these commands from the repository root.
 
-## Preparations
-1. Git clone https://github.com/AmpersandTarski/project-template into an empty directory, so you have all the necessary files needed to deploy your application. We will call this the working directory.
-2. Place all your scripts files in the `./project` folder. The [main.adl](./project/main.adl) file is your entry point. It refers to [script.adl](./project/scipt.adl) which is pre-filled with a Hello-world application so you can try things out before making your own Ampersand script.
-3. To run the commands in this instruction, make sure your working directory corresponds to the root of your clone.
-Verify this with the command `ls` (on linux) or `DIR` (on Windows):
+```sh
+bash scripts/generate-deployment.sh
+docker compose --project-directory deploy up -d --build
+bash deploy/install.sh
 ```
-project-template % ls
-Dockerfile              SIAM                    apm-prototype.tar       db-init-scripts         docker-compose.yml      project
-README.md               ampersand               customizations          deployment              docs
-project-template % 
-```
-4. Rename `.env.example` to `.env` and fill in the missing environment variables to ensure that your prototype can connect to the database. Choose a root password for the database and an ampersand password for your application that accesses this database. We recommend you generate a random password here; there is no need to be able to remember it.
 
-## Instructions for local deployment on Kubernetes
-#### Prerequisites
-Make sure you have docker and Kubernetes installed. Verify this with the commands `kubectl version` and `docker version`. (We have tried this out with the Kubernetes that comes pre-loaded with the docker desktop.)
-Also, make sure Kubernetes is running.
+Open [http://localhost:8080](http://localhost:8080) and select **Overview** to see the sample data. The first build downloads the images and compiles both the application and its web interface.
 
-Switch to the namespace in which you run your prototype to avoid typing the namespace as an extra option in every single `kubectl` command:
-```
-kubectl config set-context --current --namespace=prototype-local
-```
-#### Step: build a docker image
-For building a docker image from the source files in directory `project`, run
-```
-docker build . -t ampersand-prototype:latest
-```
-The option `-t` tags the image with the label `ampersand-prototype:latest`, which Kubernetes will use to select the right image. To verify whether the image exists, run `docker images` to get a list of all docker images on your laptop.
+The generation step uses the compiler included in prototype framework v3.2.0 (Ampersand v6.3.0) and writes the Compose file, Dockerfiles, database grants and installer to `deploy/`. It creates `deploy/.env` once and preserves it on subsequent runs. Set the database passwords in that file before the first start if you need values other than the local example defaults. Generated files and credentials are ignored by Git. Use this debug-enabled configuration on a trusted development machine and keep the prototype port private.
 
-Now deploy the image on your local kubernetes platform
-```
-kubectl apply -k deployment/Kubernetes/overlays/specific/local
-```
-The option `-k` uses `kustomization.yaml` files to collect the correct combination of manifests for a local deployment.
-Check whether this works by inspecting the services with command `kubectl get services` and inspecting the pods with command `kubectl get pods`.
-You should see 3 services running, but with no external IP-address attached to them.
+## Open in Codespaces or VS Code
 
-Then attach the services to a port (8002 in this example) to make the service reachable from your browser:
-```
-kubectl port-forward service/apm-dev 8002:80
-```
-This command does not finish until you press `^C`. As long as it is running, you can access your prototype in your browser on `localhost:8002`.
+Create a [Codespace for this template](https://github.com/codespaces/new/AmpersandTarski/project-template?quickstart=1), or open the checkout in VS Code and run **Dev Containers: Reopen in Container**. The development container includes Ampersand and Docker. Run the same quickstart in the integrated terminal, or use **Tasks: Run Task → Ampersand: Build and start prototype** for the generation and build. Run `bash deploy/install.sh` separately for the first installation, then open the forwarded port **8080** from the **Ports** panel.
 
-## Instructions for local deployment on Docker
-For Dutch speakers: the following video https://youtu.be/qPnaYkPclYE provides more info on running and installing a Ampersand prototype application with docker.
+## Use your own ADL script
 
-#### Prerequisites
-Make sure you have Docker installed and it is running. Verify this with the command `docker ps`, which should return a list of (0 or more) running containers.
+For a separate prototype, start with a fresh checkout in a different directory. Put your ADL script and included files under `project/`. Replace `project/main.adl`, or pass another entry point when generating:
 
-Make sure that port 80 on your laptop is available for docker. Verify this by browsing to `localhost:80` on your laptop. The browser should fail to connect to the server on localhost, reassuring you that this ports is indeed free.
-
-#### Step: build a docker image
-For building a docker image from the source files in directory `project`, run
+```sh
+bash scripts/generate-deployment.sh project/my-model.adl
+docker compose --project-directory deploy up -d --build
+bash deploy/install.sh
 ```
-docker build . -t ampersand-prototype:latest
-```
-The option `-t` tags the image with the label `ampersand-prototype:latest`, which docker will use to select the right image. To verify whether the image exists, run `docker images` to get a list of all docker images on your laptop.
 
-Now deploy the image on your local docker platform
-```
-docker compose up -d
-```
-The prototype runs as long as the command `docker compose up` is running. The option `-d` runs this command in the background.
-Check whether this works by inspecting the running containers with command `docker ps`.
-You should see 3 containers running.
+The generated `deploy/README.md` lists the services and ports for your model. If Enrollment is running in another checkout, stop it first or set an available port using the port variable from `deploy/.env.example` in your new checkout's `deploy/.env`.
 
-Now browse to [localhost](http://localhost) (or [localhost:80](http://localhost:80)) to run your prototype.
+## Stop, restart and rebuild
+
+- Stop the prototype with `docker compose --project-directory deploy down`. The database volume is kept.
+- Restart with `docker compose --project-directory deploy up -d`.
+- After changing the model, regenerate with the same entry point and run `docker compose --project-directory deploy up -d --build`. A changed model may also require a database migration or reinstallation. The installer **replaces** the application database, including entered data. Run it only for a new database or an intentional reset after preserving the data you need.
+
+If the browser reports that the database does not exist on the first run, complete the installer step. For a startup failure, inspect `docker compose --project-directory deploy ps` and `docker compose --project-directory deploy logs`.
+
+## Podman and Apple Silicon
+
+For an experimental rootless Podman setup, run `CONTAINER_ENGINE=podman bash scripts/generate-deployment.sh` and use `podman compose` in place of `docker compose`. This requires an installed Compose provider that supports the generated configuration, including health-based service dependencies. The same installer runs from Bash.
+
+The framework and generated prototype target Linux AMD64. An ARM64 host, including Apple Silicon, needs working AMD64 emulation in its container engine.

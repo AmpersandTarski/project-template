@@ -2,13 +2,18 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "type": "shell",
-      "label": "docker-compose-up",
-      "command": "docker-compose",
-      "args": [
-        "up",
-        "-d"
-      ],
+      "label": "Ampersand: Generate deployment",
+      "type": "process",
+      "command": "bash",
+      "args": ["scripts/generate-deployment.sh"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Ampersand: Build and start prototype",
+      "type": "process",
+      "command": "docker",
+      "args": ["compose", "--project-directory", "deploy", "up", "-d", "--build"],
+      "dependsOn": "Ampersand: Generate deployment",
       "problemMatcher": []
     }
   ]
