@@ -1,4 +1,0 @@
-👋 Welcome to Ampersand! Your environment is fully setup with all the required software.
-
-🔍 To explore VS Code to its fullest, search using the Command Palette (Cmd/Ctrl + Shift + P)
-📝  Edit away, see the project folder for your Ampersand script.
