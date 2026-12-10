@@ -6,7 +6,10 @@
   },
   "customizations": {
     "vscode": {
-      "extensions": ["ampersandtarski.language-ampersand"]
+      "extensions": [
+        "ampersandtarski.language-ampersand",
+        "MaxPowerEngine.officeviewer"
+      ]
     },
     "codespaces": {
       "openFiles": ["project/main.adl"]
